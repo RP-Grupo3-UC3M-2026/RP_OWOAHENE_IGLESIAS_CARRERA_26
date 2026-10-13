@@ -357,8 +357,8 @@ To reset the high score, delete `highscore.txt`.
 
 ## Authors
 
-- `<Author name 1>`
-- `<Author name 2>`
-- `<Author name 3>`
+- `ALBERTO IGLESIAS GALLEGO`
+- `GODFRED OWOAHENE AMPIM`
+- `ALEJANDRO CARRERA PEREZ`
 
-Robot Programming course - `<University / year>`
+Robot Programming course - `<uc3m / 3º>`
