@@ -357,8 +357,8 @@ To reset the high score, delete `highscore.txt`.
 
 ## Authors
 
-- `ALBERTO IGLESIAS GALLEGO`
-- `GODFRED OWOAHENE AMPIM`
-- `ALEJANDRO CARRERA PEREZ`
+- Alberto Iglesias Gallego
+- Godfred Owoahene Ampim
+- Alejandro Carrera Pérez
 
-Robot Programming course - `<uc3m / 3º>`
+Robot Programming course, UC3M, 2026-27.
