@@ -218,3 +218,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ROS1 (catkin) and ROS2 (colcon) build products (src/CMakeLists.txt is a symlink catkin_make recreates)
+ros1_ws/build/
+ros1_ws/devel/
+ros1_ws/install/
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+log/
+ros1_ws/src/CMakeLists.txt
