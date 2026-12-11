@@ -1,0 +1,6 @@
+# ros1_bridge mapping rules: the ROS1 package is called robotinfo_msgs and the ROS2 one
+# robot_info_msgs, so the bridge cannot pair them by name. This package-level rule pairs every
+# message and service with the same name and fields (GameUserMsg, GetUserScore, SetGameDifficulty).
+-
+  ros1_package_name: 'robotinfo_msgs'
+  ros2_package_name: 'robot_info_msgs'

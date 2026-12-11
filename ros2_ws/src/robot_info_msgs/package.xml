@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypelevel="1.0"?>
+<package format="3">
+  <name>robot_info_msgs</name>
+  <version>1.0.0</version>
+  <description>ROS2 twin of robotinfo_msgs (Mars Rover game): GameUserMsg, GetUserScore and SetGameDifficulty, with ros1_bridge mapping rules (robotinfo_msgs -> robot_info_msgs).</description>
+  <maintainer email="157798776+alejandrocarrerap@users.noreply.github.com">Group 3 (Owoahene, Iglesias, Carrera)</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>rosidl_default_generators</buildtool_depend>
+
+  <exec_depend>rosidl_default_runtime</exec_depend>
+
+  <member_of_group>rosidl_interface_packages</member_of_group>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+    <ros1_bridge mapping_rules="mapping_rules.yaml"/>
+  </export>
+</package>
