@@ -1,0 +1,19 @@
+rosbag2_bagfile_information:
+  version: 4
+  storage_identifier: sqlite3
+  relative_file_paths:
+    - robot_info2.bag_0.db3
+  duration:
+    nanoseconds: 5619696096
+  starting_time:
+    nanoseconds_since_epoch: 1797010596892308198
+  message_count: 157
+  topics_with_message_count:
+    - topic_metadata:
+        name: /keyboard_control
+        type: std_msgs/msg/String
+        serialization_format: cdr
+        offered_qos_profiles: ""
+      message_count: 157
+  compression_format: ""
+  compression_mode: ""
