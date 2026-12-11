@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!--
+  Mars Rover (ROS1): starts the whole game.
+    roslaunch robot_info robot_info.launch                    (purple rover, medium by default)
+    roslaunch robot_info robot_info.launch player_color:=3    (blue rover)
+  info_user_node runs in its own xterm because roslaunch gives its nodes no stdin.
+  Closing the game (QUIT / window) stops every node: game_node is required.
+-->
+<launch>
+  <!-- Rover color: 1 red, 2 purple, 3 blue. Can be changed live with
+       rosparam set /game_node/change_player_color <n> -->
+  <arg name="player_color" default="2"/>
+  <!-- Rate (Hz) at which control_node publishes a held direction -->
+  <arg name="control_rate" default="30"/>
+
+  <node pkg="robot_info" type="game_node.py" name="game_node" output="screen" required="true">
+    <param name="user_name" type="str" value=""/>
+    <param name="change_player_color" type="int" value="$(arg player_color)"/>
+    <param name="screen_param" type="str" value="phase1"/>
+  </node>
+
+  <node pkg="robot_info" type="control_node.py" name="control_node" output="screen">
+    <param name="rate" type="int" value="$(arg control_rate)"/>
+  </node>
+
+  <node pkg="robot_info" type="result_game_node.py" name="result_game_node" output="screen"/>
+
+  <node pkg="robot_info" type="info_user_node.py" name="info_user_node" output="screen"
+        launch-prefix="xterm -hold -T 'Mars Rover - player information' -e"/>
+</launch>
