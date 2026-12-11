@@ -263,8 +263,8 @@ colcon build --symlink-install --packages-select ros1_bridge --cmake-force-confi
   --parallel-workers 1 --event-handlers console_direct+
 ```
 
-With `-j1` it takes ~27 min on our machine and less than 2 GB of RAM (`-j4` is faster if you have
-RAM; if you see `c++: fatal error: Killed signal terminated program cc1plus`, go back to `-j1`).
+With `-j1` it takes ~27 min on our machine and less than 2 GB of RAM (`MAKEFLAGS=-j4`: ~22 min with
+16 GB of RAM; if you see `c++: fatal error: Killed signal terminated program cc1plus`, go back to `-j1`).
 Check the pairs (same terminal, after `source ~/bridge_ws/install/local_setup.bash`):
 
 ```bash
@@ -462,8 +462,9 @@ bash ros2_ws/src/robot_info2/test/bridge_selftest.sh
 bash ros2_ws/src/robot_info_msgs/test/extra_selftest.sh
 ```
 
-Each prints `[PASS]`/`[FAIL]` per check and `RESULT: N passed, 0 failed`. Stop any running `roscore`
-first (they start their own and kill it at the end).
+Each prints `[PASS]`/`[FAIL]` per check and `RESULT: N passed, 0 failed`. They start their own
+`roscore` if none is running (better: close the game and any other ROS node before running them). The
+EXTRA test uses `~/bridge_ws`; for another location run it as `BRIDGE_WS=/path/to/bridge_ws bash …`.
 
 ---
 
