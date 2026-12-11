@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypelevel="1.0"?>
+<package format="3">
+  <name>robot_info2</name>
+  <version>1.0.0</version>
+  <description>ROS2 listener of the Mars Rover game: logs the /keyboard_control commands that arrive from ROS1 through ros1_bridge.</description>
+  <maintainer email="157798776+alejandrocarrerap@users.noreply.github.com">Group 3 (Owoahene, Iglesias, Carrera)</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
