@@ -3,10 +3,10 @@
 # Usage (from ros1_ws, after catkin_make):  bash src/robot_info/test/selftest.sh
 # It starts its own roscore if none is running, plays one game by itself and checks the topics, the
 # /difficulty and /user_score services, the game_node parameters and the launch file.
-set -u
 WS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-source /opt/ros/noetic/setup.bash
+source /opt/ros/noetic/setup.bash  # before set -u: the ROS setup scripts read unset variables
 source "$WS/devel/setup.bash"
+set -u
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy PYTHONUNBUFFERED=1
 export ROS_HOME="$(mktemp -d)"  # private log folder and high score file for the test
 LOG="$ROS_HOME/selftest"; mkdir -p "$LOG"
