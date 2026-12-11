@@ -1,0 +1,62 @@
+// Full architecture of the Mars Rover ROS game: nodes, topics, services, parameters, bridge and ROS2.
+// Render with:  dot -Tpng -Gdpi=110 docs/architecture.dot -o docs/architecture.png
+digraph architecture {
+  rankdir=LR;
+  newrank=true;
+  fontname="Helvetica"; fontsize=12;
+  node [fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=9];
+
+  subgraph cluster_ros1 {
+    label="ROS1 Noetic  (ros1_ws: robot_info + robotinfo_msgs)"; style="rounded,filled"; fillcolor="#eef3fb"; color="#4a6fa5";
+    info_user_node [label="info_user_node\n(terminal / xterm)", shape=ellipse, style=filled, fillcolor="#ffffff"];
+    control_node [label="control_node\n(\"Rover Control Pad\" window)", shape=ellipse, style=filled, fillcolor="#ffffff"];
+    game_node [label="game_node\nwelcome_phase() → game_phase() → final_phase()", shape=ellipse, style="filled,bold", fillcolor="#ffe9c7"];
+    result_game_node [label="result_game_node\n(terminal)", shape=ellipse, style=filled, fillcolor="#ffffff"];
+
+    user_information [label="/user_information\nrobotinfo_msgs/GameUserMsg (latched)", shape=box, style=filled, fillcolor="#dff0d8"];
+    keyboard_control [label="/keyboard_control\nstd_msgs/String", shape=box, style=filled, fillcolor="#dff0d8"];
+    result_information [label="/result_information\nstd_msgs/Int64", shape=box, style=filled, fillcolor="#dff0d8"];
+
+    difficulty [label="/difficulty\nrobotinfo_msgs/SetGameDifficulty", shape=hexagon, style=filled, fillcolor="#f9e0e0"];
+    user_score [label="/user_score\nrobotinfo_msgs/GetUserScore", shape=hexagon, style=filled, fillcolor="#f9e0e0"];
+
+    params [label="{Parameter server|/game_node/user_name (str)\l/game_node/change_player_color (int 1-3)\l/game_node/screen_param (phase1/2/3)\l}", shape=record, style=filled, fillcolor="#f3eafa"];
+  }
+
+  bridge [label="ros1_bridge\ndynamic_bridge --bridge-all-topics\n(ROS1 node /ros_bridge)", shape=box3d, style=filled, fillcolor="#fff8c4"];
+
+  subgraph cluster_ros2 {
+    label="ROS2 Foxy  (ros2_ws: robot_info2 + robot_info_msgs)"; style="rounded,filled"; fillcolor="#eefaf1"; color="#3c8d57";
+    keyboard_control2 [label="/keyboard_control\nstd_msgs/msg/String", shape=box, style=filled, fillcolor="#dff0d8"];
+    user_information2 [label="/user_information\nrobot_info_msgs/msg/GameUserMsg\n(EXTRA)", shape=box, style="filled,dashed", fillcolor="#dff0d8"];
+    services2 [label="/difficulty, /user_score\nrobot_info_msgs/srv/* (EXTRA)", shape=hexagon, style="filled,dashed", fillcolor="#f9e0e0"];
+    info_ros2_node [label="info_ros2_node\n(robot_info2_node)", shape=ellipse, style=filled, fillcolor="#ffffff"];
+    rosbag [label="ros2 bag record\n→ bags/robot_info2.bag", shape=cylinder, style=filled, fillcolor="#ffffff"];
+    ros2_cli [label="ros2 service call /\nros2 topic echo", shape=note, style=filled, fillcolor="#ffffff"];
+  }
+
+  info_user_node -> user_information [label="publish"];
+  user_information -> game_node;
+  user_information -> result_game_node;
+  control_node -> keyboard_control [label="UP/DOWN/LEFT/RIGHT\nSTART, PAUSE, ...  (30 Hz)"];
+  keyboard_control -> game_node;
+  game_node -> result_information [label="final score"];
+  result_information -> result_game_node;
+
+  info_user_node -> difficulty [label="client", style=dashed, color="#b03a3a"];
+  difficulty -> game_node [label="server", style=dashed, color="#b03a3a"];
+  result_game_node -> user_score [label="client", style=dashed, color="#b03a3a"];
+  user_score -> game_node [label="server", style=dashed, color="#b03a3a"];
+  game_node -> params [label="set / re-read 1 Hz", style=dotted, dir=both, color="#7a4ea3"];
+
+  keyboard_control -> bridge;
+  user_information -> bridge [style=dashed];
+  bridge -> keyboard_control2;
+  bridge -> user_information2 [style=dashed];
+  services2 -> bridge [label="forwarded to game_node", style=dashed, color="#b03a3a"];
+  keyboard_control2 -> info_ros2_node;
+  keyboard_control2 -> rosbag;
+  user_information2 -> info_ros2_node [style=dashed];
+  ros2_cli -> services2 [style=dashed, color="#b03a3a"];
+}
