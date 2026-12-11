@@ -8,7 +8,9 @@ ROS2 listener of the Mars Rover game. The ROS1 `control_node` publishes the play
 - every `summary_period` seconds (parameter, default 5.0) logs how many `UP`/`DOWN`/`LEFT`/`RIGHT`
   and other commands arrived so far (only when something new arrived);
 - if the optional package `robot_info_msgs` (EXTRA part) is built, also logs the player data on
-  `/user_information`. Without it the node works the same.
+  `/user_information`. Without it the node works the same. This needs the `ros1_bridge` built from
+  source (see `../robot_info_msgs/README.md`). The subscription uses the default (volatile) QoS because
+  the Foxy `dynamic_bridge` publishes bridged topics as volatile; a `transient_local` one would not match.
 
 | Kind | Name | Type |
 |---|---|---|

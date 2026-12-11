@@ -15,7 +15,6 @@ from collections import Counter
 
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import String
 
 try:  # EXTRA: custom message bridged from ROS1 (robotinfo_msgs -> robot_info_msgs)
@@ -57,10 +56,13 @@ class RobotInfo2Node(Node):
                 'robot_info_msgs not found: %s will not be logged (only needed for the EXTRA part).'
                 % TOPIC_USER_INFORMATION)
             return None
-        # transient_local so a latched ROS1 message published before this node started is also received
-        qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        # The Foxy dynamic_bridge publishes every bridged topic (except /tf_static) with VOLATILE
+        # durability, so the subscription must be volatile too: a transient_local one would be
+        # QoS-incompatible and never receive anything. info_user_node advertises the topic before asking
+        # the player's data, so the bridge already exists when the message is published.
         self.get_logger().info('robot_info_msgs found: also listening to %s.' % TOPIC_USER_INFORMATION)
-        return self.create_subscription(GameUserMsg, TOPIC_USER_INFORMATION, self.on_user_information, qos)
+        return self.create_subscription(
+            GameUserMsg, TOPIC_USER_INFORMATION, self.on_user_information, QUEUE_DEPTH)
 
     # --- Callbacks --------------------------------------------------------------
     def on_keyboard_command(self, msg):
