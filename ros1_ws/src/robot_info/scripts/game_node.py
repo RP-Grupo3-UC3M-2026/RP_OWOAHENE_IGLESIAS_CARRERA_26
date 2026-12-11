@@ -3,7 +3,10 @@
 
 Three phases, each a method of GameNode: welcome_phase() (waits for /user_information), game_phase()
 (the full game, moved only by /keyboard_control) and final_phase() (score published on /result_information).
-ROS callbacks only push data into thread-safe queues; the pygame loop in the main thread consumes them.
+It serves /difficulty (only in phase1) and /user_score, and keeps the private parameters user_name,
+change_player_color (re-read every second: the rover color changes live) and screen_param.
+ROS callbacks (topics and services) only push data into thread-safe queues; the pygame loop in the main
+thread consumes them, so the game state is only touched by the main thread.
 """
 
 import queue
@@ -12,9 +15,13 @@ import time
 import rospy
 from std_msgs.msg import Int64, String
 from robotinfo_msgs.msg import GameUserMsg
+from robotinfo_msgs.srv import (GetUserScore, GetUserScoreResponse, SetGameDifficulty,
+                                SetGameDifficultyResponse)
 
 from robot_info import config as cfg
 from robot_info import game_logic as logic
+from robot_info.difficulty import normalize_difficulty
+from robot_info.pending_call import PendingCall
 from robot_info.renderer import Renderer
 
 
@@ -25,6 +32,7 @@ class GameNode:
         rospy.init_node("game_node")
         self.user_messages = queue.Queue()  # GameUserMsg received by the callback
         self.command_messages = queue.Queue()  # (command, arrival time) received by the callback
+        self.service_calls = queue.Queue()  # PendingCall objects waiting for the main loop
         self.player = None  # {"name", "username", "age"} once /user_information arrived
         self.best_scores = {}  # username -> best final score
         self.direction_times = {}  # direction -> time of its last message (monotonic seconds)
@@ -32,13 +40,19 @@ class GameNode:
         self.final_percentage = 0
         self.phase = cfg.PHASE_WELCOME
         self.running = True
+        self.next_param_refresh = 0.0  # monotonic time of the next change_player_color read
+        self.rejected_color = None  # last invalid color value warned about (to warn only once per value)
+        self.init_parameters()
         self.result_publisher = rospy.Publisher(cfg.TOPIC_RESULT_INFORMATION, Int64, queue_size=cfg.QUEUE_SIZE)
         rospy.Subscriber(cfg.TOPIC_USER_INFORMATION, GameUserMsg, self.on_user_information)
         rospy.Subscriber(cfg.TOPIC_KEYBOARD_CONTROL, String, self.on_keyboard_control)
+        rospy.Service(cfg.SERVICE_DIFFICULTY, SetGameDifficulty, self.on_difficulty_request)
+        rospy.Service(cfg.SERVICE_USER_SCORE, GetUserScore, self.on_user_score_request)
         self.renderer = Renderer(cfg.GAME_WINDOW_TITLE)
         self.phase_methods = {cfg.PHASE_WELCOME: self.welcome_phase, cfg.PHASE_GAME: self.game_phase,
                               cfg.PHASE_FINAL: self.final_phase}
-        rospy.loginfo("game_node started (high score %d).", self.state.high_score)
+        rospy.loginfo("game_node started (high score %d). Services %s and %s ready.", self.state.high_score,
+                      cfg.SERVICE_DIFFICULTY, cfg.SERVICE_USER_SCORE)
         self.start_welcome_phase()
 
     # --- ROS callbacks (other threads: they only queue the data) -----------------
@@ -54,12 +68,103 @@ class GameNode:
         else:
             rospy.logwarn("Unknown command on %s ignored: '%s'", cfg.TOPIC_KEYBOARD_CONTROL, message.data)
 
+    def on_difficulty_request(self, request):
+        """/difficulty: let the main loop decide (it owns the phase and the difficulty)."""
+        success = self.forward_call(cfg.SERVICE_DIFFICULTY, request, False)
+        return SetGameDifficultyResponse(success=success)
+
+    def on_user_score_request(self, request):
+        """/user_score: let the main loop compute the percentage (it owns the scores)."""
+        percentage = self.forward_call(cfg.SERVICE_USER_SCORE, request, cfg.PERCENT_UNKNOWN)
+        return GetUserScoreResponse(score=percentage)
+
+    def forward_call(self, service_name, request, fallback):
+        """Queue the request for the main loop and wait for its answer (fallback if it does not answer)."""
+        call = PendingCall(service_name, request)
+        self.service_calls.put(call)
+        response = call.wait(cfg.SERVICE_ANSWER_SECONDS)
+        if response is None:
+            rospy.logerr("%s: the game loop did not answer in %.1f s.", service_name, cfg.SERVICE_ANSWER_SECONDS)
+            return fallback
+        return response
+
+    # --- Parameters (main thread) ---------------------------------------------
+    def init_parameters(self):
+        """Create the three private parameters (the launch file may already have given them values)."""
+        rospy.set_param(cfg.PARAM_USER_NAME, rospy.get_param(cfg.PARAM_USER_NAME, ""))
+        self.refresh_player_color()
+        rospy.set_param(cfg.PARAM_PLAYER_COLOR, self.state.player_color)
+        rospy.set_param(cfg.PARAM_SCREEN, self.phase)
+
+    def refresh_player_color(self):
+        """Read change_player_color and apply it if it is a valid color (1 red, 2 purple, 3 blue)."""
+        value = rospy.get_param(cfg.PARAM_PLAYER_COLOR, self.state.player_color)
+        color = value if isinstance(value, int) and not isinstance(value, bool) else None
+        if color not in cfg.PLAYER_COLORS:
+            if value != self.rejected_color:
+                rospy.logwarn("Invalid %s value %r (use 1 red, 2 purple or 3 blue): keeping %s.",
+                              cfg.PARAM_PLAYER_COLOR, value, cfg.PLAYER_COLOR_NAMES[self.state.player_color])
+                self.rejected_color = value
+            return
+        self.rejected_color = None
+        if color != self.state.player_color:
+            self.state.player_color = color
+            rospy.loginfo("Rover color changed to %s (%d).", cfg.PLAYER_COLOR_NAMES[color], color)
+
+    def refresh_parameters_periodically(self):
+        """Re-read change_player_color about once per second."""
+        now = time.monotonic()
+        if now >= self.next_param_refresh:
+            self.next_param_refresh = now + cfg.PARAM_REFRESH_SECONDS
+            self.refresh_player_color()
+
+    def set_phase(self, phase):
+        """Change the current phase and publish it in the screen_param parameter."""
+        self.phase = phase
+        rospy.set_param(cfg.PARAM_SCREEN, phase)
+
+    # --- Service requests (main thread) ---------------------------------------
+    def process_service_calls(self):
+        """Answer every queued service request with the current game data."""
+        while not self.service_calls.empty():
+            call = self.service_calls.get()
+            if call.service_name == cfg.SERVICE_DIFFICULTY:
+                call.answer(self.change_difficulty(call.request.change_difficulty))
+            else:
+                call.answer(self.user_score_percentage(call.request.username))
+
+    def change_difficulty(self, value):
+        """Change the difficulty if the game is in the welcome phase and the value is valid."""
+        difficulty = normalize_difficulty(value)
+        if self.phase != cfg.PHASE_WELCOME:
+            rospy.logwarn("%s '%s' rejected: the difficulty can only change in %s (now in %s).",
+                          cfg.SERVICE_DIFFICULTY, value, cfg.PHASE_WELCOME, self.phase)
+            return False
+        if difficulty is None:
+            rospy.logwarn("%s '%s' rejected: use easy, medium or hard.", cfg.SERVICE_DIFFICULTY, value)
+            return False
+        self.state.difficulty = difficulty
+        rospy.loginfo("Difficulty set to %s.", difficulty)
+        return True
+
+    def user_score_percentage(self, username):
+        """Best final score of the user as a percentage of the all-time high score, or -1 if unknown."""
+        if username not in self.best_scores:
+            rospy.logwarn("%s: no finished game for user '%s', answering %d.", cfg.SERVICE_USER_SCORE,
+                          username, cfg.PERCENT_UNKNOWN)
+            return cfg.PERCENT_UNKNOWN
+        percentage = logic.score_percentage(self.best_scores[username], self.state.high_score)
+        rospy.loginfo("%s: '%s' best score %d is %d%% of the record %d.", cfg.SERVICE_USER_SCORE, username,
+                      self.best_scores[username], percentage, self.state.high_score)
+        return percentage
+
     # --- Queued data (main thread) --------------------------------------------
     def process_user_messages(self):
         """Store the newest player data."""
         while not self.user_messages.empty():
             message = self.user_messages.get()
             self.player = {"name": message.name, "username": message.username, "age": message.age}
+            rospy.set_param(cfg.PARAM_USER_NAME, message.username)
             rospy.loginfo("Player received: name='%s', username='%s', age=%d",
                           message.name, message.username, message.age)
 
@@ -83,7 +188,7 @@ class GameNode:
     # --- Phase 1: welcome -----------------------------------------------------
     def start_welcome_phase(self):
         """Go to the welcome screen (the player, if any, is kept)."""
-        self.phase = cfg.PHASE_WELCOME
+        self.set_phase(cfg.PHASE_WELCOME)
         self.state.screen = cfg.START
         self.direction_times.clear()
         rospy.loginfo("Welcome phase started.")
@@ -107,7 +212,7 @@ class GameNode:
     def start_game_phase(self):
         """Start a new run (high score, difficulty and rover color are kept)."""
         logic.reset_game(self.state)
-        self.phase = cfg.PHASE_GAME
+        self.set_phase(cfg.PHASE_GAME)
         self.direction_times.clear()
         rospy.loginfo("Game phase started.")
         rospy.loginfo("Player '%s' playing on %s difficulty.", self.player["username"], self.state.difficulty)
@@ -176,7 +281,7 @@ class GameNode:
     # --- Phase 3: final -------------------------------------------------------
     def start_final_phase(self):
         """Calculate the final score, keep the best one of the player, save the record and publish the score."""
-        self.phase = cfg.PHASE_FINAL
+        self.set_phase(cfg.PHASE_FINAL)
         rospy.loginfo("Final phase reached, calculating score.")
         score = self.state.score
         username = self.player["username"]
@@ -212,6 +317,8 @@ class GameNode:
                     rospy.loginfo("Game window closed.")
                     break
                 self.process_user_messages()
+                self.process_service_calls()
+                self.refresh_parameters_periodically()
                 self.phase_methods[self.phase](self.take_commands(), dt)
         finally:
             self.renderer.close()

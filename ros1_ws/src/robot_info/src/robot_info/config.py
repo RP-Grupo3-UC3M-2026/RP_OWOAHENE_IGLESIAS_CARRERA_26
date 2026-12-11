@@ -680,6 +680,16 @@ GAME_OVER = "GAME_OVER"
 TOPIC_USER_INFORMATION = "/user_information"
 TOPIC_KEYBOARD_CONTROL = "/keyboard_control"
 TOPIC_RESULT_INFORMATION = "/result_information"
+SERVICE_DIFFICULTY = "/difficulty"  # robotinfo_msgs/SetGameDifficulty, server: game_node
+SERVICE_USER_SCORE = "/user_score"  # robotinfo_msgs/GetUserScore, server: game_node
+
+# Private parameters of game_node (they appear as /game_node/<name> in rosparam list)
+PARAM_USER_NAME = "~user_name"
+PARAM_PLAYER_COLOR = "~change_player_color"
+PARAM_SCREEN = "~screen_param"
+PARAM_REFRESH_SECONDS = 1.0  # change_player_color is re-read this often, so it can be changed live
+SERVICE_WAIT_SECONDS = 15.0  # clients wait this long for a service before giving up
+SERVICE_ANSWER_SECONDS = 2.0  # a service callback waits this long for the game loop to answer it
 
 COMMAND_UP = "UP"
 COMMAND_DOWN = "DOWN"
@@ -715,6 +725,7 @@ PLAYER_COLORS = {
     PLAYER_COLOR_PURPLE: (COLOR_ROVER, COLOR_ROVER_DARK),
     PLAYER_COLOR_BLUE: ((90, 176, 255), (40, 96, 224)),
 }
+PLAYER_COLOR_NAMES = {PLAYER_COLOR_RED: "red", PLAYER_COLOR_PURPLE: "purple", PLAYER_COLOR_BLUE: "blue"}
 
 # Score percentage (best score of a user relative to the all-time high score)
 PERCENT_FULL = 100
